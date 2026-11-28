@@ -670,7 +670,7 @@ function killTween(o){tweens.delete(o);}
 function updateTweens(dt){for(const o of [...tweens]){o.t+=dt;if(o.t<0)continue;const k=Math.min(1,o.t/o.dur);o.update&&o.update(o.ease(k),k);if(k>=1){tweens.delete(o);o.done&&o.done();}}}
 
 /* ================= STATE ================= */
-const BETS=[10,20,50,100,200,500,1000,10000]
+const BETS=[10,20,50,100,200,500,1000,10000,50000,100000,1000000,10000000,100000000,1000000000,10000000000]
 const CASC_MULT=[1,2,3,5,8,10];
 const COLS=5,ROWS=4,CELL=2.05,GRID_CY=0.9;
 const rowY=r=>GRID_CY+(1.5-r)*CELL;
