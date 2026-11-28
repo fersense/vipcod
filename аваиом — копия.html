@@ -546,7 +546,7 @@ button:disabled{cursor:default}
         <button class="btn primary" id="buySuper">КУПИТЬ ЗА <span id="buySuperPrice">3 000</span> ₽</button>
       </div>
     </div>
-    <div class="buy-foot">👑 5% каждой ставки уходит в прогрессивный джекпот. Он может выпасть на любом спине.</div>
+    <div class="buy-foot">👑 2% каждой ставки уходит в прогрессивный джекпот — он растёт с оборотом твоего депозита. Выпадает редко, но метко!</div>
   </div>
 </div>
 
@@ -602,7 +602,7 @@ button:disabled{cursor:default}
       <li><b>🛒 Купить бонус:</b> фриспины за 60× ставки или СУПЕР за 300× с бомбами ×10–×100.</li>
       <li><b>⚡ ANTE:</b> ставка +25%, зато алмазы падают вдвое чаще.</li>
       <li><b>🎲 Риск-игра:</b> после выигрыша угадай цвет карты и удвой его. До 5 раз подряд.</li>
-      <li><b>👑 Джекпот:</b> растёт с каждой ставки и случайно выпадает целиком. Чем выше ставка — тем выше шанс.</li>
+      <li><b>👑 Джекпот:</b> растёт с оборотом депозита (2% со всех ставок) и выпадает очень редко. Чем выше ставка — тем выше шанс.</li>
       <li>Выигрыш ≥10× ставки — <b>БОЛЬШОЙ</b>, ≥25× — <b>МЕГА</b>, ≥50× — <b>ЭПИЧЕСКИЙ</b> салют.</li>
       <li>Проиграл всё? Напиши маме 📱 — она займёт. Долг можно вернуть.</li>
       <li>Пробел — спин, T — турбо, M — звук. Перетаскивай сцену мышью, крути колесо для зума. Рычаг справа — рабочий!</li>
@@ -677,7 +677,7 @@ const rowY=r=>GRID_CY+(1.5-r)*CELL;
 const colX=c=>(c-2)*CELL;
 const SAVE_KEY='cascad777_v2';
 const S={bal:1000,debt:0,loans:0,betIdx:0,bet:10,turbo:false,sound:true,phase:'boot',auto:0,autoMega:false,
-  free:0,freeTotal:0,freeWin:0,win:0,mode:'cascade',ante:false,jp:25000,giftUsed:false,
+  free:0,freeTotal:0,freeWin:0,win:0,mode:'cascade',ante:false,jp:25000,totalBet:0,giftUsed:false,
   stats:{spins:0,won:0,best:0,borrowed:0,repaid:0,jpHits:0,buys:0,gambles:0,gambleWins:0},momMsgs:[]};
 let hadSave=false;
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);hadSave=true;
@@ -685,10 +685,14 @@ try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);had
   S.betIdx=clamp(d.betIdx|0,0,BETS.length-1);S.bet=BETS[S.betIdx];
   S.turbo=!!d.turbo;S.sound=d.sound!==false;S.giftUsed=!!d.giftUsed;S.ante=!!d.ante;S.autoMega=!!d.autoMega;
   S.mode=d.mode==='lines'?'lines':'cascade';
-  S.jp=Math.max(25000,(d.jp|0||25000));
+  S.totalBet=Math.max(0,+(+d.totalBet||0));
+  S.jp=Math.max(25000,(d.jp|0||25000),Math.round(25000+S.totalBet*0.02));
   if(d.stats)Object.assign(S.stats,d.stats);if(Array.isArray(d.momMsgs))S.momMsgs=d.momMsgs.slice(-80);}}catch(e){}
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({bal:S.bal,debt:S.debt,loans:S.loans,betIdx:S.betIdx,turbo:S.turbo,sound:S.sound,giftUsed:S.giftUsed,ante:S.ante,autoMega:S.autoMega,mode:S.mode,jp:S.jp,stats:S.stats,momMsgs:S.momMsgs.slice(-80)}));}catch(e){}}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({bal:S.bal,debt:S.debt,loans:S.loans,betIdx:S.betIdx,turbo:S.turbo,sound:S.sound,giftUsed:S.giftUsed,ante:S.ante,autoMega:S.autoMega,mode:S.mode,jp:S.jp,totalBet:S.totalBet,stats:S.stats,momMsgs:S.momMsgs.slice(-80)}));}catch(e){}}
 const effBet=()=>Math.round(S.bet*(S.ante?1.25:1));
+/* джекпот растёт с оборотом депозита (totalBet): +2% от всех ставок */
+function jpAdd(amount){S.totalBet+=amount;S.jp=25000+Math.round(S.totalBet*0.02);}
+function jpReset(){S.totalBet=0;S.jp=25000+Math.floor(rand(0,5000));}
 
 const SYMBOLS=[
   {id:'cherry', ch:'🍒',name:'Вишня',  pays:[1,3,10],   linePays:[.15,.5,2],  color:0xff4d6d},
@@ -1181,7 +1185,7 @@ function updateHUD(){
   $('chipWin').classList.toggle('show',S.win>0);winVal.textContent='+'+fmt(S.win);
   $('chipDebt').classList.toggle('show',S.debt>0);debtVal.textContent=fmt(S.debt);
   $('chipFree').classList.toggle('show',S.freeTotal>0);freeVal.textContent=S.free;
-  $('chipJp').classList.toggle('hot',S.jp>40000);
+  $('chipJp').classList.toggle('hot',S.jp>100000);
   $('btnSound').textContent=S.sound?'🔊':'🔇';
   $('btnTurbo').classList.toggle('active',S.turbo);
   $('btnAnte').classList.toggle('active',S.ante);
@@ -1372,7 +1376,7 @@ async function resolveCascades(isFree){
 let autoTimer=null;
 function stopAuto(){S.auto=0;clearTimeout(autoTimer);$('autoMenu').classList.remove('open');updateHUD();}
 function lowerBet(){for(let i=BETS.length-1;i>=0;i--){const cost=Math.round(BETS[i]*(S.ante?1.25:1));
-  if(cost<=S.bal){if(i!==S.betIdx){const prev=S.bet;S.betIdx=i;S.bet=BETS[i];S.jp=Math.max(25000,S.jp-Math.round((prev-S.bet)*.05));toast('Ставка снижена до '+fmt(S.bet)+' ₽');updateHUD();}return true;}}return false;}
+  if(cost<=S.bal){if(i!==S.betIdx){S.betIdx=i;S.bet=BETS[i];jpAdd(cost);toast('Ставка снижена до '+fmt(S.bet)+' ₽');updateHUD();}return true;}}return false;}
 async function doSpin(isFree){
   if(!isFree){
     if(S.phase!=='idle'||S.freeTotal>0)return;
@@ -1381,7 +1385,7 @@ async function doSpin(isFree){
     if(S.bal<effBet()&&!lowerBet()){stopAuto();showBroke();return;}
     const cost=effBet();
     S.bal-=cost;S.stats.spins++;
-    S.jp+=Math.max(1,Math.round(cost*.05));drawLogo();
+    jpAdd(cost);drawLogo();
   }
   clearBombs();
   setPhase('spin');S.win=0;hideBanner();updateHUD();
@@ -1399,12 +1403,12 @@ async function doSpin(isFree){
       await delay(S.turbo?500:900);hideCascade();
     }else{clearBombs();}
   }
-  /* jackpot */
+  /* jackpot — выпадает РЕДКО, размер зависит от оборота депозита */
   let jpHit=false;
-  if(!isFree&&Math.random()<(S.bet/10)*.002){
-    jpHit=true;const amount=S.jp;
+  if(!isFree&&Math.random()<.0002*(1+S.bet/5000)){ // ~1 из 5000 при мелких ставках, чаще при крупных
+    jpHit=true;const amount=Math.max(S.jp,cost); // джекпот никогда не меньше сделанной ставки
     S.bal+=amount;S.stats.won+=amount;S.stats.jpHits++;S.stats.best=Math.max(S.stats.best,amount);
-    S.jp=25000+Math.floor(rand(0,5000));drawLogo();updateHUD();
+    jpReset();drawLogo();updateHUD();
     await showBigWin(amount,{jp:true});
     momCongrats(amount);
   }
@@ -1443,7 +1447,7 @@ async function buyBonus(superB){
   const cost=S.bet*(superB?300:60);
   if(S.bal<cost){toast('Не хватает на покупку. Мама рядом… 📱','warn');return;}
   $('ovBuy').classList.remove('open');
-  S.bal-=cost;S.stats.buys++;S.jp+=Math.max(1,Math.round(cost*.01));drawLogo();
+  S.bal-=cost;S.stats.buys++;jpAdd(cost);drawLogo();
   Snd.kaching();toast((superB?'👑 СУПЕР фриспины':'💎 Фриспины')+' куплены за '+fmt(cost)+' ₽','success');
   setPhase('spin');S.win=0;hideBanner();updateHUD();
   await runFreeSpins(superB?10:8,superB?{spins:10,min:10,max:100,chance:.75,super:true}:{spins:8,min:2,max:25,chance:.5,super:false});
@@ -1845,8 +1849,8 @@ $('buySuper').onclick=()=>buyBonus(true);
 
 /* ================= CONTROLS ================= */
 $('btnSpin').onclick=onSpinClick;
-$('betMinus').onclick=()=>{if(S.betIdx>0){const prev=S.bet;S.betIdx--;S.bet=BETS[S.betIdx];S.jp=Math.max(25000,S.jp-Math.round((prev-S.bet)*.05));Snd.click();updateHUD();save();}};
-$('betPlus').onclick=()=>{if(S.betIdx<BETS.length-1){const prev=S.bet;S.betIdx++;S.bet=BETS[S.betIdx];S.jp+=Math.round((S.bet-prev)*.05);Snd.click();updateHUD();save();}};
+$('betMinus').onclick=()=>{if(S.betIdx>0){S.betIdx--;S.bet=BETS[S.betIdx];Snd.click();updateHUD();save();}};
+$('betPlus').onclick=()=>{if(S.betIdx<BETS.length-1){S.betIdx++;S.bet=BETS[S.betIdx];Snd.click();updateHUD();save();}};
 $('btnTurbo').onclick=()=>{S.turbo=!S.turbo;Snd.click();updateHUD();save();toast(S.turbo?'⚡ Турбо включён':'Турбо выключен');};
 $('btnAuto').onclick=e=>{e.stopPropagation();Snd.click();
   if(S.auto>0){stopAuto();return;}
